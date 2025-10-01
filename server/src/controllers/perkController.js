@@ -1,5 +1,6 @@
 import Joi from 'joi';
 import { Perk } from '../models/Perk.js';
+import { abort } from 'process';
 
 // validation schema for creating/updating a perk
 const perkSchema = Joi.object({
@@ -57,7 +58,7 @@ export async function getAllPerks(req, res, next) {
 export async function createPerk(req, res, next) {
   try {
     // validate request body against schema
-    const { value, error } = perkSchema.validate(req.body);
+    const { value, error } = perkSchema.validate(req.body)
     if (error) return res.status(400).json({ message: error.message });
      // ...value spreads the validated fields
     const doc = await Perk.create({ ...value});
@@ -70,9 +71,31 @@ export async function createPerk(req, res, next) {
 // TODO
 // Update an existing perk by ID and validate only the fields that are being updated 
 export async function updatePerk(req, res, next) {
-  
-}
+  try {
+    const { value, error } = perkSchema.validate(req.body, {
+      abortEarly: false,
+      presence: 'optional',
+      stripUnknown: true
+    });
 
+    if (error) {
+      return res.status(400).json({ message: error.message });
+    }
+
+    // Call the imported model Perk (capital P)
+    const perk = await Perk.findByIdAndUpdate(
+      req.params.id,
+      { $set: value },
+      { new: true, runValidators: true }
+    );
+
+    if (!perk) return res.status(404).json({ message: 'Perk not found' });
+
+    return res.json({ perk });
+  } catch (err) {
+    next(err);
+  }
+}
 
 // Delete a perk by ID
 export async function deletePerk(req, res, next) {
